@@ -23,6 +23,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::sustain, "Sustain", 0.0f, 1.0f, 0.72f));
     p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::release, "Release", 0.0f, 1.0f, 0.45f));
     p.push_back (std::make_unique<juce::AudioParameterBool> (Param::pickAttack, "Pick Attack", true));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::vibAmount, "Vibrato Amount", 0.0f, 1.0f, 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::vibSpeed, "Vibrato Speed", 0.0f, 1.0f, 0.48f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::vibDelay, "Vibrato Delay", 0.0f, 1.0f, 0.0f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::vibWheel, "Mod Wheel Vibrato", 0.0f, 1.0f, 1.0f));
+    p.push_back (std::make_unique<juce::AudioParameterBool> (Param::doubleOn, "Doubler", false));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::doubleMix, "Doubler Mix", 0.0f, 1.0f, 0.35f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::doubleWidth, "Doubler Width", 0.0f, 1.0f, 0.70f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::doubleTime, "Doubler Time", 0.0f, 1.0f, 0.40f));
+    p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::doubleDetune, "Doubler Detune", 0.0f, 1.0f, 0.30f));
     p.push_back (std::make_unique<juce::AudioParameterFloat> (
         Param::inputTrim, "Input Trim", juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f));
     p.push_back (std::make_unique<juce::AudioParameterFloat> (Param::wah, "Wah Position", 0.0f, 1.0f, 0.46f));

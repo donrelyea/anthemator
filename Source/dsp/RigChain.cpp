@@ -23,8 +23,12 @@ void RigChain::prepare (double sampleRate)
 {
     sr = sampleRate > 8000.0 ? sampleRate : 48000.0;
     delaySize = std::max (2048, static_cast<int> (sr * 1.2));
+    dblSize = std::max (2048, static_cast<int> (sr * 0.12));
     for (int c = 0; c < 2; ++c)
+    {
         delayBuf[c].assign (static_cast<size_t> (delaySize), 0.0f);
+        dblBuf[c].assign (static_cast<size_t> (dblSize), 0.0f);
+    }
     updateFilters();
     reset();
 }
@@ -51,10 +55,13 @@ void RigChain::reset()
             band.reset();
         std::fill (delayBuf[c].begin(), delayBuf[c].end(), 0.0f);
         delayWrite[c] = 0;
+        std::fill (dblBuf[c].begin(), dblBuf[c].end(), 0.0f);
+        dblWrite[c] = 0;
         dcX[c] = dcY[c] = 0.0f;
     }
     wowPhase = 0.0f;
     flutterPhase = 0.0f;
+    dblPhase = 0.0f;
     limGain = 1.0f;
     compEnv = 0.0f;
     compGain = 1.0f;
@@ -240,6 +247,43 @@ void RigChain::process (float* left, float* right, int numSamples)
             dcX[c] = s;
             dcY[c] = dc;
             s = dc;
+        }
+
+        // Doubler sits after the amp and layered takes, and just before the graphic EQ.
+        // It is a separate copy of the finished sound, not another guitar take.
+        if (params.doubleOn && dblSize > 8)
+        {
+            dblPhase += 0.7f / static_cast<float> (sr);
+            if (dblPhase >= 1.0f)
+                dblPhase -= 1.0f;
+            const float timeMs = 8.0f + 32.0f * clamp (params.doubleTime, 0.0f, 1.0f);
+            const float detune = clamp (params.doubleDetune, 0.0f, 1.0f);
+            const float mod = detune * 0.0018f * std::sin (2.0f * 3.14159265f * dblPhase);
+            auto readDbl = [&] (int ch, float delaySamples) noexcept
+            {
+                const float d = clamp (delaySamples, 2.0f, static_cast<float> (dblSize - 3));
+                const int di = static_cast<int> (d);
+                const float frac = d - static_cast<float> (di);
+                int i0 = dblWrite[ch] - di;
+                int i1 = i0 - 1;
+                while (i0 < 0) i0 += dblSize;
+                while (i1 < 0) i1 += dblSize;
+                return dblBuf[ch][static_cast<size_t> (i0)] * (1.0f - frac)
+                    + dblBuf[ch][static_cast<size_t> (i1)] * frac;
+            };
+            dblBuf[0][static_cast<size_t> (dblWrite[0])] = l;
+            dblBuf[1][static_cast<size_t> (dblWrite[1])] = r;
+            const float dL = readDbl (0, (timeMs * 0.001f + mod) * static_cast<float> (sr));
+            const float dR = readDbl (1, ((timeMs + 7.0f) * 0.001f - mod) * static_cast<float> (sr));
+            if (++dblWrite[0] >= dblSize) dblWrite[0] = 0;
+            if (++dblWrite[1] >= dblSize) dblWrite[1] = 0;
+
+            const float width = clamp (params.doubleWidth, 0.0f, 1.0f);
+            const float mix = clamp (params.doubleMix, 0.0f, 1.0f);
+            const float sideL = dL * (0.5f + 0.5f * width) + dR * (0.5f - 0.5f * width);
+            const float sideR = dR * (0.5f + 0.5f * width) + dL * (0.5f - 0.5f * width);
+            l = l * (1.0f - 0.35f * mix) + sideL * mix;
+            r = r * (1.0f - 0.35f * mix) + sideR * mix;
         }
 
         // Graphic EQ, limiter, and output trim stay at the end of the chain,

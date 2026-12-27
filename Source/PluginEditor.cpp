@@ -127,7 +127,7 @@ AnthematorEditor::AnthematorEditor (AnthematorProcessor& p)
       keyboard (p.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&lnf);
-    setSize (1360, 920);
+    setSize (1360, 1080);
     setResizable (false, false);
 
     auto styleLabel = [this] (juce::Label& lab, const juce::String& text, float size, juce::Colour colour, juce::Justification just)
@@ -146,6 +146,8 @@ AnthematorEditor::AnthematorEditor (AnthematorProcessor& p)
     styleLabel (guitarL, "Guitar", 14.0f, kText, juce::Justification::centredLeft);
     styleLabel (chainL, "Signal chain", 14.0f, kText, juce::Justification::centredLeft);
     styleLabel (eqTitle, "Graphic EQ", 14.0f, kText, juce::Justification::centredLeft);
+    styleLabel (exprTitle, "Vibrato and doubler", 14.0f, kText, juce::Justification::centredLeft);
+    styleLabel (doubleNote, "Doubler copies the finished sound. Guitar Width and Detune still control the four layered takes.", 12.5f, kDim, juce::Justification::centredLeft);
     styleLabel (keysL, "Keyboard", 13.0f, kDim, juce::Justification::centredLeft);
 
     addAndMakeVisible (presetBox);
@@ -158,6 +160,7 @@ AnthematorEditor::AnthematorEditor (AnthematorProcessor& p)
     addAndMakeVisible (attackButton);
     addAndMakeVisible (diButton);
     addAndMakeVisible (limiterButton);
+    addAndMakeVisible (doubleButton);
     addAndMakeVisible (inputMeter);
     addAndMakeVisible (outputMeter);
     addAndMakeVisible (keyboard);
@@ -192,6 +195,14 @@ AnthematorEditor::AnthematorEditor (AnthematorProcessor& p)
     addKnob (soak, soakL, "Attenuator", anthem::Param::soak);
     addKnob (cab, cabL, "Cabinet", anthem::Param::cab);
     addKnob (outputTrim, outL, "Output Trim", anthem::Param::outputTrim);
+    addKnob (vibAmount, vibAmountL, "Vib Amount", anthem::Param::vibAmount);
+    addKnob (vibSpeed, vibSpeedL, "Vib Speed", anthem::Param::vibSpeed);
+    addKnob (vibDelay, vibDelayL, "Vib Delay", anthem::Param::vibDelay);
+    addKnob (vibWheel, vibWheelL, "Wheel Vib", anthem::Param::vibWheel);
+    addKnob (doubleMix, doubleMixL, "Dbl Mix", anthem::Param::doubleMix);
+    addKnob (doubleWidth, doubleWidthL, "Dbl Width", anthem::Param::doubleWidth);
+    addKnob (doubleTime, doubleTimeL, "Dbl Time", anthem::Param::doubleTime);
+    addKnob (doubleDetune, doubleDetuneL, "Dbl Detune", anthem::Param::doubleDetune);
     const char* eqNames[7] = { "80", "160", "320", "640", "1.6k", "3.2k", "6.4k" };
     for (int i = 0; i < 7; ++i)
         addKnob (eq[i], eqL[i], eqNames[i], anthem::eqParamId (i));
@@ -203,6 +214,7 @@ AnthematorEditor::AnthematorEditor (AnthematorProcessor& p)
     attackAttach = std::make_unique<ButtonAttachment> (proc.apvts, anthem::Param::pickAttack, attackButton);
     diAttach = std::make_unique<ButtonAttachment> (proc.apvts, anthem::Param::diMode, diButton);
     limAttach = std::make_unique<ButtonAttachment> (proc.apvts, anthem::Param::limiter, limiterButton);
+    doubleAttach = std::make_unique<ButtonAttachment> (proc.apvts, anthem::Param::doubleOn, doubleButton);
 
     refreshPresetBox();
     presetBox.onChange = [this]
@@ -304,11 +316,13 @@ void AnthematorEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (16.0f, 168.0f, 1328.0f, 150.0f, 8.0f);
     g.fillRoundedRectangle (16.0f, 330.0f, 1328.0f, 168.0f, 8.0f);
     g.fillRoundedRectangle (16.0f, 510.0f, 1328.0f, 168.0f, 8.0f);
+    g.fillRoundedRectangle (16.0f, 690.0f, 1328.0f, 168.0f, 8.0f);
     g.setColour (kLine);
     g.drawRoundedRectangle (16.0f, 64.0f, 1328.0f, 92.0f, 8.0f, 1.0f);
     g.drawRoundedRectangle (16.0f, 168.0f, 1328.0f, 150.0f, 8.0f, 1.0f);
     g.drawRoundedRectangle (16.0f, 330.0f, 1328.0f, 168.0f, 8.0f, 1.0f);
     g.drawRoundedRectangle (16.0f, 510.0f, 1328.0f, 168.0f, 8.0f, 1.0f);
+    g.drawRoundedRectangle (16.0f, 690.0f, 1328.0f, 168.0f, 8.0f, 1.0f);
 }
 
 void AnthematorEditor::resized()
@@ -368,7 +382,19 @@ void AnthematorEditor::resized()
     for (int i = 0; i < 7; ++i)
         placeKnob (eqL[i], eq[i], 280 + i * 112, 546);
 
-    keysL.setBounds (32, 736, 120, 18);
-    keyboard.setBounds (32, 758, 1296, 146);
+    exprTitle.setBounds (32, 702, 220, 20);
+    doubleButton.setBounds (260, 698, 110, 26);
+    doubleNote.setBounds (384, 700, 920, 22);
+    placeKnob (vibAmountL, vibAmount, 36, 726);
+    placeKnob (vibSpeedL, vibSpeed, 156, 726);
+    placeKnob (vibDelayL, vibDelay, 276, 726);
+    placeKnob (vibWheelL, vibWheel, 396, 726);
+    placeKnob (doubleMixL, doubleMix, 560, 726);
+    placeKnob (doubleWidthL, doubleWidth, 680, 726);
+    placeKnob (doubleTimeL, doubleTime, 800, 726);
+    placeKnob (doubleDetuneL, doubleDetune, 920, 726);
+
+    keysL.setBounds (32, 876, 120, 18);
+    keyboard.setBounds (32, 898, 1296, 160);
     keyboard.setKeyWidth (36.0f);
 }

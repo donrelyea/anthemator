@@ -56,6 +56,10 @@ void AnthematorProcessor::pullParams()
     g.pitchBendSemis = pitchBend.load();
     g.modWheel = modWheel.load();
     g.sustainPedal = sustainPedal.load();
+    g.vibAmount = raw (apvts, anthem::Param::vibAmount);
+    g.vibSpeed = raw (apvts, anthem::Param::vibSpeed);
+    g.vibDelay = raw (apvts, anthem::Param::vibDelay);
+    g.vibWheel = raw (apvts, anthem::Param::vibWheel);
     guitar.setParams (g);
 
     anthem::RigParams r;
@@ -74,6 +78,11 @@ void AnthematorProcessor::pullParams()
     r.soak = raw (apvts, anthem::Param::soak);
     r.cab = raw (apvts, anthem::Param::cab);
     r.diMode = g.dryMono;
+    r.doubleOn = raw (apvts, anthem::Param::doubleOn) > 0.5f;
+    r.doubleMix = raw (apvts, anthem::Param::doubleMix);
+    r.doubleWidth = raw (apvts, anthem::Param::doubleWidth);
+    r.doubleTime = raw (apvts, anthem::Param::doubleTime);
+    r.doubleDetune = raw (apvts, anthem::Param::doubleDetune);
     for (int i = 0; i < 7; ++i)
     {
         const auto id = anthem::eqParamId (i);
@@ -262,7 +271,26 @@ void AnthematorProcessor::setStateInformation (const void* data, int sizeInBytes
         if (tree.isValid())
         {
             currentProgram = static_cast<int> (tree.getProperty ("program", currentProgram));
+            const bool hasNewControls = tree.getChildWithProperty ("id", anthem::Param::vibAmount).isValid();
             apvts.replaceState (tree);
+            // Older sessions do not contain the new controls. Keep their previous sound.
+            if (! hasNewControls)
+            {
+                auto setDefault = [this] (const char* id, float value)
+                {
+                    if (auto* p = apvts.getParameter (id))
+                        p->setValueNotifyingHost (p->convertTo0to1 (value));
+                };
+                setDefault (anthem::Param::vibAmount, 0.0f);
+                setDefault (anthem::Param::vibSpeed, 0.48f);
+                setDefault (anthem::Param::vibDelay, 0.0f);
+                setDefault (anthem::Param::vibWheel, 1.0f);
+                setDefault (anthem::Param::doubleOn, 0.0f);
+                setDefault (anthem::Param::doubleMix, 0.35f);
+                setDefault (anthem::Param::doubleWidth, 0.70f);
+                setDefault (anthem::Param::doubleTime, 0.40f);
+                setDefault (anthem::Param::doubleDetune, 0.30f);
+            }
         }
     }
 }

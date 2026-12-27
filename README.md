@@ -18,11 +18,13 @@ Pickups:
 
 **Pick Attack** is on by default. It adds a short, randomized pick scrape to the first few milliseconds of each note.
 
-Pitch bend, mod-wheel vibrato, and the sustain pedal are supported. Held keys keep the strings ringing. Chord changes damp unused strings so the next shape stays clear.
+Pitch bend, vibrato, and the sustain pedal are supported. Vibrato Amount, Speed, Delay, and Mod Wheel Vibrato set how wide, how fast, and how soon the pitch moves. The mod wheel still adds vibrato on top of the Amount control. Held keys keep the strings ringing. Chord changes damp unused strings so the next shape stays clear.
 
 ## Signal chain
 
-Guitar, input trim, parked wah used as a midrange filter, EQ, tape delay, cranked amp, attenuator, cabinet, graphic EQ, limiter, then output trim.
+Guitar, input trim, parked wah used as a midrange filter, EQ, tape delay, cranked amp, attenuator, cabinet, doubler, graphic EQ, limiter, then output trim.
+
+The four layered takes are separate guitar performances, controlled by Width, Detune, and Strum. The Doubler is a later copy of the finished sound, with its own mix, width, time, and detune. It sits just before the graphic EQ.
 
 ## Presets
 

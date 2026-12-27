@@ -425,14 +425,88 @@ int main (int argc, char* argv[])
         dir.deleteRecursively();
     }
 
+    // Vibrato amount changes a held note, and the mod wheel still adds vibrato by default.
+    {
+        proc.setCurrentProgram (4);
+        setParam (proc, anthem::Param::diMode, 1.0f);
+        setParam (proc, anthem::Param::strum, 0.0f);
+        setParam (proc, anthem::Param::humanize, 0.0f);
+        setParam (proc, anthem::Param::pickAttack, 0.0f);
+        setParam (proc, anthem::Param::vibAmount, 0.0f);
+        setParam (proc, anthem::Param::doubleOn, 0.0f);
+        proc.prepareToPlay (sr, 256);
+        auto plain = renderNotes (proc, sr, { 52 }, 110, 0.7, 0.8, false);
+        setParam (proc, anthem::Param::vibAmount, 0.85f);
+        setParam (proc, anthem::Param::vibSpeed, 0.7f);
+        proc.prepareToPlay (sr, 256);
+        auto sung = renderNotes (proc, sr, { 52 }, 110, 0.7, 0.8, false);
+        double diff = 0.0;
+        const int n = std::min (plain.getNumSamples(), sung.getNumSamples());
+        for (int i = static_cast<int> (0.25 * sr); i < n; ++i)
+            diff += std::abs (plain.getSample (0, i) - sung.getSample (0, i));
+        expect (diff > 0.5, "vibrato amount changes a held note");
+        expect (std::abs (proc.apvts.getRawParameterValue (anthem::Param::vibWheel)->load() - 1.0f) < 0.02f,
+                "mod wheel vibrato defaults to full");
+    }
+
+    // Doubler changes the stereo image when enabled.
+    {
+        proc.setCurrentProgram (0);
+        setParam (proc, anthem::Param::doubleOn, 0.0f);
+        proc.prepareToPlay (sr, 256);
+        auto dryish = renderNotes (proc, sr, { 50, 57, 62 }, 104, 0.6, 0.8, false);
+        setParam (proc, anthem::Param::doubleOn, 1.0f);
+        setParam (proc, anthem::Param::doubleMix, 0.7f);
+        setParam (proc, anthem::Param::doubleWidth, 1.0f);
+        proc.prepareToPlay (sr, 256);
+        auto doubled = renderNotes (proc, sr, { 50, 57, 62 }, 104, 0.6, 0.8, false);
+        expect (finiteBounded (doubled), "doubler stays finite");
+        expect (stereoDiff (doubled, static_cast<int> (0.2 * sr), static_cast<int> (0.3 * sr))
+                    > stereoDiff (dryish, static_cast<int> (0.2 * sr), static_cast<int> (0.3 * sr)) * 1.05f
+                || std::abs (rms (doubled, 0, doubled.getNumSamples()) - rms (dryish, 0, dryish.getNumSamples())) > 0.002f,
+                "doubler changes the rendered chord");
+    }
+
+    // Older sessions without the new controls keep the previous defaults.
+    {
+        proc.setCurrentProgram (0);
+        setParam (proc, anthem::Param::vibAmount, 0.6f);
+        setParam (proc, anthem::Param::doubleOn, 1.0f);
+        juce::MemoryBlock state;
+        proc.getStateInformation (state);
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize())))
+        {
+            auto tree = juce::ValueTree::fromXml (*xml);
+            for (int i = tree.getNumChildren(); --i >= 0;)
+            {
+                const auto id = tree.getChild (i).getProperty ("id").toString();
+                if (id == anthem::Param::vibAmount || id == anthem::Param::vibSpeed || id == anthem::Param::vibDelay
+                    || id == anthem::Param::vibWheel || id == anthem::Param::doubleOn || id == anthem::Param::doubleMix
+                    || id == anthem::Param::doubleWidth || id == anthem::Param::doubleTime || id == anthem::Param::doubleDetune)
+                    tree.removeChild (i, nullptr);
+            }
+            juce::MemoryBlock oldState;
+            if (auto oldXml = tree.createXml())
+                juce::AudioProcessor::copyXmlToBinary (*oldXml, oldState);
+            AnthematorProcessor restored;
+            restored.setStateInformation (oldState.getData(), static_cast<int> (oldState.getSize()));
+            expect (restored.apvts.getRawParameterValue (anthem::Param::vibAmount)->load() < 0.02f,
+                    "old session restores vibrato amount off");
+            expect (restored.apvts.getRawParameterValue (anthem::Param::doubleOn)->load() < 0.5f,
+                    "old session restores doubler off");
+            expect (std::abs (restored.apvts.getRawParameterValue (anthem::Param::vibWheel)->load() - 1.0f) < 0.02f,
+                    "old session restores mod wheel vibrato");
+        }
+    }
+
     // UI snapshot.
     {
         proc.setCurrentProgram (0);
         std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
         expect (editor != nullptr, "editor created");
-        editor->setSize (1360, 920);
+        editor->setSize (1360, 1080);
         auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
-        expect (image.isValid() && image.getWidth() == 1360, "UI snapshot valid");
+        expect (image.isValid() && image.getWidth() == 1360 && image.getHeight() == 1080, "UI snapshot valid");
         juce::File out = snapshotFile (argc, argv);
         out.getParentDirectory().createDirectory();
         out.deleteFile();

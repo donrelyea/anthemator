@@ -26,6 +26,11 @@ struct RigParams
     float soak = 0.58f;         // higher = more attenuation, more preamp character
     float cab = 1.0f;
     bool diMode = false;
+    bool doubleOn = false;
+    float doubleMix = 0.35f;
+    float doubleWidth = 0.70f;
+    float doubleTime = 0.40f;
+    float doubleDetune = 0.30f;
     std::array<float, 7> eqDb {};
     bool limiterOn = true;
     float outputTrimDb = 0.0f;
@@ -70,6 +75,10 @@ private:
     OnePole delayHp[2];
 
     std::vector<float> delayBuf[2];
+    std::vector<float> dblBuf[2];
+    int dblWrite[2] { 0, 0 };
+    int dblSize = 0;
+    float dblPhase = 0.0f;
     int delayWrite[2] { 0, 0 };
     int delaySize = 0;
     float wowPhase = 0.0f;

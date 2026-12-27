@@ -24,6 +24,10 @@ struct GuitarParams
     float pitchBendSemis = 0.0f;
     float modWheel = 0.0f;
     bool sustainPedal = false;
+    float vibAmount = 0.0f;   // always-on depth, 0..1
+    float vibSpeed = 0.48f;   // 0..1 maps to about 3..8 Hz
+    float vibDelay = 0.0f;    // 0..1 maps to 0..1.5 s
+    float vibWheel = 1.0f;    // how much the mod wheel adds
 };
 
 class GuitarEngine
@@ -111,6 +115,7 @@ private:
     uint32_t noteCounter = 1;
     Rng rng { 0xA17E4E11u };
     float vibratoPhase = 0.0f;
+    float vibratoAge = 0.0f;
     float bodyL = 0.0f;
     float bodyR = 0.0f;
     int activeLayerCount = 4;

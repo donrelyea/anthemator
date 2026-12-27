@@ -129,6 +129,15 @@ void applyFactoryPreset (juce::AudioProcessorValueTreeState& state, int index)
     setFloat (state, Param::sustain, p.sustain);
     setFloat (state, Param::release, p.release);
     setBool (state, Param::pickAttack, p.attack);
+    setFloat (state, Param::vibAmount, 0.0f);
+    setFloat (state, Param::vibSpeed, 0.48f);
+    setFloat (state, Param::vibDelay, 0.0f);
+    setFloat (state, Param::vibWheel, 1.0f);
+    setBool (state, Param::doubleOn, false);
+    setFloat (state, Param::doubleMix, 0.35f);
+    setFloat (state, Param::doubleWidth, 0.70f);
+    setFloat (state, Param::doubleTime, 0.40f);
+    setFloat (state, Param::doubleDetune, 0.30f);
     setFloat (state, Param::inputTrim, p.inTrim);
     setFloat (state, Param::wah, p.wah);
     setFloat (state, Param::wahMix, p.wahMix);
@@ -185,7 +194,26 @@ bool loadUserPreset (juce::AudioProcessorValueTreeState& state, const juce::File
     auto xml = juce::XmlDocument::parse (file);
     if (xml == nullptr || ! xml->hasTagName (state.state.getType()))
         return false;
-    state.replaceState (juce::ValueTree::fromXml (*xml));
+    auto tree = juce::ValueTree::fromXml (*xml);
+    const bool hasNewControls = tree.getChildWithProperty ("id", Param::vibAmount).isValid();
+    state.replaceState (tree);
+    if (! hasNewControls)
+    {
+        auto setDefault = [&state] (const char* id, float value)
+        {
+            if (auto* p = state.getParameter (id))
+                p->setValueNotifyingHost (p->convertTo0to1 (value));
+        };
+        setDefault (Param::vibAmount, 0.0f);
+        setDefault (Param::vibSpeed, 0.48f);
+        setDefault (Param::vibDelay, 0.0f);
+        setDefault (Param::vibWheel, 1.0f);
+        setDefault (Param::doubleOn, 0.0f);
+        setDefault (Param::doubleMix, 0.35f);
+        setDefault (Param::doubleWidth, 0.70f);
+        setDefault (Param::doubleTime, 0.40f);
+        setDefault (Param::doubleDetune, 0.30f);
+    }
     return true;
 }
 

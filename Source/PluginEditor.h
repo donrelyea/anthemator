@@ -54,16 +54,21 @@ private:
     juce::ToggleButton attackButton { "Pick Attack" };
     juce::ToggleButton diButton { "Dry DI" };
     juce::ToggleButton limiterButton { "Limiter" };
+    juce::ToggleButton doubleButton { "Doubler" };
 
     juce::Slider pickPos, pickHard, humanize, strum, width, detune, sustain, release;
     juce::Slider inputTrim, wah, wahMix, bass, mid, treble;
     juce::Slider delayTime, delayFb, delayMix, ampGain, ampMaster, soak, cab, outputTrim;
+    juce::Slider vibAmount, vibSpeed, vibDelay, vibWheel;
+    juce::Slider doubleMix, doubleWidth, doubleTime, doubleDetune;
     juce::Slider eq[7];
     juce::Label pickPosL, pickHardL, humanL, strumL, widthL, detuneL, sustainL, releaseL;
     juce::Label inTrimL, wahL, wahMixL, bassL, midL, trebleL;
     juce::Label timeL, fbL, mixL, gainL, masterL, soakL, cabL, outL;
+    juce::Label vibAmountL, vibSpeedL, vibDelayL, vibWheelL;
+    juce::Label doubleMixL, doubleWidthL, doubleTimeL, doubleDetuneL;
     juce::Label eqL[7];
-    juce::Label pickupL, guitarL, chainL, eqTitle, keysL;
+    juce::Label pickupL, guitarL, chainL, eqTitle, exprTitle, keysL, doubleNote;
 
     MeterBar inputMeter, outputMeter;
     juce::MidiKeyboardComponent keyboard;
@@ -73,7 +78,7 @@ private:
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::vector<std::unique_ptr<Attachment>> sliderAttachments;
     std::unique_ptr<BoxAttachment> pickupAttach;
-    std::unique_ptr<ButtonAttachment> attackAttach, diAttach, limAttach;
+    std::unique_ptr<ButtonAttachment> attackAttach, diAttach, limAttach, doubleAttach;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AnthematorEditor)
 };

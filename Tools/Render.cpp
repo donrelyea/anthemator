@@ -173,5 +173,25 @@ int main (int argc, char* argv[])
     proc.setCurrentProgram (7);
     proc.prepareToPlay (sr, 256);
     writeNamed ("demo-tape-wash.wav", renderChord (proc, { 50, 57, 62, 66, 69 }, 108, 3.4, 4.2, sr));
+
+    // Vibrato and doubler demonstration.
+    proc.setCurrentProgram (1);
+    setParam (proc, anthem::Param::vibAmount, 0.0f);
+    setParam (proc, anthem::Param::doubleOn, 0.0f);
+    proc.prepareToPlay (sr, 256);
+    writeNamed ("demo-vibrato-off.wav", renderChord (proc, { 64 }, 108, 2.4, 2.8, sr));
+    setParam (proc, anthem::Param::vibAmount, 0.72f);
+    setParam (proc, anthem::Param::vibSpeed, 0.55f);
+    setParam (proc, anthem::Param::vibDelay, 0.28f);
+    proc.prepareToPlay (sr, 256);
+    writeNamed ("demo-vibrato-on.wav", renderChord (proc, { 64 }, 108, 2.4, 2.8, sr));
+    setParam (proc, anthem::Param::vibAmount, 0.0f);
+    setParam (proc, anthem::Param::doubleOn, 1.0f);
+    setParam (proc, anthem::Param::doubleMix, 0.62f);
+    setParam (proc, anthem::Param::doubleWidth, 0.9f);
+    setParam (proc, anthem::Param::doubleTime, 0.45f);
+    setParam (proc, anthem::Param::doubleDetune, 0.4f);
+    proc.prepareToPlay (sr, 256);
+    writeNamed ("demo-doubler-on.wav", renderChord (proc, { 50, 57, 62, 66, 69 }, 108, 2.6, 3.2, sr));
     return 0;
 }

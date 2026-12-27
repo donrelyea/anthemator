@@ -49,6 +49,7 @@ void GuitarEngine::reset()
     keyDown.fill (false);
     noteString.fill (-1);
     vibratoPhase = 0.0f;
+    vibratoAge = 0.0f;
     bodyL = 0.0f;
     bodyR = 0.0f;
 }
@@ -67,6 +68,12 @@ void GuitarEngine::setParams (const GuitarParams& next)
     params.release = clamp (params.release, 0.0f, 1.0f);
     params.modWheel = clamp (params.modWheel, 0.0f, 1.0f);
     params.pitchBendSemis = clamp (params.pitchBendSemis, -2.0f, 2.0f);
+    params.vibAmount = clamp (params.vibAmount, 0.0f, 1.0f);
+    params.vibSpeed = clamp (params.vibSpeed, 0.0f, 1.0f);
+    params.vibDelay = clamp (params.vibDelay, 0.0f, 1.0f);
+    params.vibWheel = clamp (params.vibWheel, 0.0f, 1.0f);
+    params.vibDelay = clamp (params.vibDelay, 0.0f, 1.0f);
+    params.vibWheel = clamp (params.vibWheel, 0.0f, 1.0f);
     activeLayerCount = params.dryMono ? 1 : kLayers;
     if (pickupChanged)
     {
@@ -161,7 +168,12 @@ int GuitarEngine::chooseString (int midi, const std::array<bool, kStrings>& used
 
 float GuitarEngine::currentHz (int midi) const
 {
-    const float vib = params.modWheel * 0.22f * std::sin (2.0f * 3.14159265f * vibratoPhase);
+    const float delaySec = params.vibDelay * 1.5f;
+    float env = 1.0f;
+    if (delaySec > 0.001f)
+        env = clamp ((vibratoAge - delaySec) / 0.18f, 0.0f, 1.0f);
+    const float depth = (params.vibAmount * 0.70f + params.modWheel * params.vibWheel * 0.22f) * env;
+    const float vib = depth * std::sin (2.0f * 3.14159265f * vibratoPhase);
     const float semis = params.pitchBendSemis + vib;
     return midiHz (midi) * std::pow (2.0f, semis / 12.0f);
 }
@@ -272,15 +284,15 @@ PluckParams GuitarEngine::makePluck (int layer, int stringIndex, int midi, int v
     // Dry decay is fitted to the DI references at the default sustain setting.
     // Higher Sustain lengthens the ring for the full-effects presets.
     const bool neck = params.pickup == PickupId::NeckWideSingleCoil;
-    constexpr float kBridgeT60[6] = { 3.8f, 6.2f, 6.4f, 6.0f, 6.2f, 6.0f };
+    constexpr float kBridgeT60[6] = { 4.3f, 6.2f, 6.4f, 6.0f, 6.2f, 6.0f };
     constexpr float kNeckT60[6] = { 18.0f, 16.5f, 18.5f, 11.0f, 11.5f, 10.0f };
     // Full-effects presets sit above the dry reference sustain and ring longer.
     const float sustainScale = std::pow (2.0f, (params.sustain - 0.72f) * 2.4f);
     const float baseT60 = neck ? kNeckT60[stringIndex] : kBridgeT60[stringIndex];
     p.t60Low = baseT60 * sustainScale * (1.0f - 0.012f * static_cast<float> (fret));
     // Highs fall faster than the fundamental, but they stay audible through the first second.
-    p.t60High = p.t60Low * (neck ? (stringIndex >= 3 ? 0.96f : 0.84f)
-                                  : (stringIndex >= 3 ? 0.94f : 0.70f));
+    // Keep upper partials alive longer so the dry tail does not go dull after the first half second.
+    p.t60High = p.t60Low * (neck ? 0.98f : (stringIndex >= 4 ? 0.97f : 0.93f));
     p.pickPosition = params.pickPosition + (neck ? 0.03f : 0.0f);
     const float v = clamp (static_cast<float> (velocity) / 127.0f, 0.02f, 1.0f);
     p.velocity = 0.20f + 0.80f * std::pow (v, 0.88f);
@@ -434,6 +446,7 @@ void GuitarEngine::assignChord()
     chordCount = 0;
     chordOpen = false;
     chordWait = 0;
+    vibratoAge = 0.0f;
 }
 
 void GuitarEngine::flushChord()
@@ -508,9 +521,11 @@ void GuitarEngine::process (float* left, float* right, int numSamples)
             }
         }
 
-        vibratoPhase += 5.4f / static_cast<float> (sr);
+        const float vibHz = 3.0f + 5.0f * params.vibSpeed;
+        vibratoPhase += vibHz / static_cast<float> (sr);
         if (vibratoPhase >= 1.0f)
             vibratoPhase -= 1.0f;
+        vibratoAge += 1.0f / static_cast<float> (sr);
         if ((i & 15) == 0)
             updateSoundingPitch();
 
@@ -544,9 +559,9 @@ void GuitarEngine::process (float* left, float* right, int numSamples)
         float dryR = mixR * outGain;
         bodyL += 0.045f * (dryL - bodyL);
         bodyR += 0.045f * (dryR - bodyR);
-        left[i] = dryL + 0.55f * bodyL;
+        left[i] = dryL + 0.28f * bodyL;
         if (right != nullptr)
-            right[i] = dryR + 0.55f * bodyR;
+            right[i] = dryR + 0.28f * bodyR;
     }
 }
 
