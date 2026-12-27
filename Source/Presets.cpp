@@ -78,23 +78,23 @@ void applyFactoryPreset (juce::AudioProcessorValueTreeState& state, int index)
     {
         case 0: // Wide Anthem: bridge, thick mids, wide layers
             p.pickup = 0; p.width = 0.86f; p.detune = 0.42f; p.strum = 0.40f;
-            p.sustain = 0.78f; p.mid = 0.68f; p.treble = 0.38f; p.bass = 0.54f;
+            p.sustain = 0.90f; p.mid = 0.68f; p.treble = 0.38f; p.bass = 0.54f;
             p.gain = 0.64f; p.soak = 0.60f; p.wah = 0.44f; p.delayMix = 0.24f;
             p.eq[2] = 1.5f; p.eq[3] = 2.0f; p.eq[5] = -1.5f; p.eq[6] = -2.5f;
             break;
         case 1: // Long Ring
-            p.pickup = 0; p.sustain = 0.92f; p.release = 0.62f; p.width = 0.80f;
+            p.pickup = 0; p.sustain = 0.96f; p.release = 0.62f; p.width = 0.80f;
             p.detune = 0.34f; p.gain = 0.70f; p.soak = 0.52f; p.delayMix = 0.32f;
             p.delayFb = 0.36f; p.mid = 0.64f; p.treble = 0.36f;
             p.eq[3] = 1.5f; p.eq[6] = -2.0f;
             break;
         case 2: // Neck Single-Coil
-            p.pickup = 1; p.pickPos = 0.40f; p.hard = 0.50f; p.width = 0.70f;
+            p.pickup = 1; p.pickPos = 0.40f; p.hard = 0.50f; p.width = 0.70f; p.sustain = 0.88f;
             p.mid = 0.50f; p.treble = 0.58f; p.bass = 0.44f; p.gain = 0.52f;
             p.wah = 0.55f; p.delayMix = 0.20f; p.eq[4] = 1.5f; p.eq[5] = 1.0f;
             break;
         case 3: // Both Pickups
-            p.pickup = 2; p.width = 0.76f; p.mid = 0.56f; p.treble = 0.48f;
+            p.pickup = 2; p.width = 0.76f; p.mid = 0.56f; p.treble = 0.48f; p.sustain = 0.88f;
             p.gain = 0.58f; p.delayMix = 0.22f;
             break;
         case 4: // Dry DI Bridge
@@ -112,7 +112,7 @@ void applyFactoryPreset (juce::AudioProcessorValueTreeState& state, int index)
             break;
         case 7: // Tape Echo Wash
         default:
-            p.pickup = 0; p.width = 0.90f; p.detune = 0.40f; p.sustain = 0.84f;
+            p.pickup = 0; p.width = 0.90f; p.detune = 0.40f; p.sustain = 0.94f;
             p.delayTime = 0.52f; p.delayFb = 0.42f; p.delayMix = 0.40f;
             p.gain = 0.60f; p.mid = 0.60f; p.treble = 0.36f;
             p.eq[6] = -2.0f;

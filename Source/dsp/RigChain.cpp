@@ -56,6 +56,8 @@ void RigChain::reset()
     wowPhase = 0.0f;
     flutterPhase = 0.0f;
     limGain = 1.0f;
+    compEnv = 0.0f;
+    compGain = 1.0f;
     inPeak = outPeak = 0.0f;
 }
 
@@ -216,6 +218,19 @@ void RigChain::process (float* left, float* right, int numSamples)
 
             l = processCab (processAmp (l, 0), 0);
             r = processCab (processAmp (r, 1), 1);
+
+            // Gentle amp compression keeps held chords singing after the dry pluck settles.
+            const float peak = std::max (std::abs (l), std::abs (r));
+            const float envCoeff = peak > compEnv ? 0.20f : 0.0018f;
+            compEnv += envCoeff * (peak - compEnv);
+            const float thresh = 0.16f;
+            float want = 1.0f;
+            if (compEnv > thresh)
+                want = std::pow (thresh / compEnv, 0.45f);
+            const float gainCoeff = want < compGain ? 0.08f : 0.004f;
+            compGain += gainCoeff * (want - compGain);
+            l *= compGain * 1.35f;
+            r *= compGain * 1.35f;
         }
 
         for (int c = 0; c < 2; ++c)

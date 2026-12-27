@@ -49,6 +49,8 @@ void GuitarEngine::reset()
     keyDown.fill (false);
     noteString.fill (-1);
     vibratoPhase = 0.0f;
+    bodyL = 0.0f;
+    bodyR = 0.0f;
 }
 
 void GuitarEngine::setParams (const GuitarParams& next)
@@ -178,6 +180,88 @@ void GuitarEngine::updateSoundingPitch()
     }
 }
 
+void GuitarEngine::assignChordStrings (std::array<int, kMaxChord>& assigned) const
+{
+    assigned.fill (-1);
+    if (chordCount <= 0)
+        return;
+
+    if (chordCount == 1)
+    {
+        std::array<bool, kStrings> used {};
+        assigned[0] = chooseString (chord[0].midi, used);
+        return;
+    }
+
+    // Prefer a guitar shape: notes rise across neighbouring strings, with a
+    // compact fret span. Lowest-fret greed puts close triads on the wrong strings.
+    float bestCost = 1.0e9f;
+    std::array<int, kMaxChord> best {};
+    best.fill (-1);
+
+    std::array<int, kMaxChord> trial {};
+    trial.fill (-1);
+
+    struct Search
+    {
+        const GuitarEngine* self;
+        float& bestCost;
+        std::array<int, kMaxChord>& best;
+        std::array<int, kMaxChord>& trial;
+
+        void run (int index, int minString, int fretLo, int fretHi)
+        {
+            if (index >= self->chordCount)
+            {
+                float cost = static_cast<float> (fretHi - fretLo) * 3.0f;
+                for (int i = 0; i < self->chordCount; ++i)
+                {
+                    const int stringIndex = trial[static_cast<size_t> (i)];
+                    const int fret = self->chord[static_cast<size_t> (i)].midi - kOpenMidi[stringIndex];
+                    cost += static_cast<float> (fret);
+                    if (i > 0 && stringIndex != trial[static_cast<size_t> (i - 1)] + 1)
+                        cost += 5.0f;
+                }
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = trial;
+                }
+                return;
+            }
+
+            const int midi = self->chord[static_cast<size_t> (index)].midi;
+            for (int s = minString; s < kStrings; ++s)
+            {
+                const int fret = midi - kOpenMidi[s];
+                if (fret < 0 || fret > 17)
+                    continue;
+                trial[static_cast<size_t> (index)] = s;
+                const int nextLo = index == 0 ? fret : std::min (fretLo, fret);
+                const int nextHi = index == 0 ? fret : std::max (fretHi, fret);
+                run (index + 1, s + 1, nextLo, nextHi);
+            }
+        }
+    };
+
+    Search search { this, bestCost, best, trial };
+    search.run (0, 0, 0, 0);
+
+    if (bestCost < 1.0e8f)
+    {
+        assigned = best;
+        return;
+    }
+
+    std::array<bool, kStrings> used {};
+    for (int i = 0; i < chordCount; ++i)
+    {
+        assigned[static_cast<size_t> (i)] = chooseString (chord[static_cast<size_t> (i)].midi, used);
+        if (assigned[static_cast<size_t> (i)] >= 0)
+            used[static_cast<size_t> (assigned[static_cast<size_t> (i)])] = true;
+    }
+}
+
 PluckParams GuitarEngine::makePluck (int layer, int stringIndex, int midi, int velocity, uint32_t seed) const
 {
     const int fret = std::max (0, midi - kOpenMidi[stringIndex]);
@@ -185,13 +269,18 @@ PluckParams GuitarEngine::makePluck (int layer, int stringIndex, int midi, int v
     PluckParams p;
     p.frequencyHz = currentHz (midi) * std::pow (2.0f, cents / 1200.0f);
     p.inharmonicityB = inharmonicityFor (stringIndex, fret);
-    // Dry ringing follows the DI references: neck and light strings hold longer,
-    // bridge notes settle sooner. The amp later adds the singing sustain.
-    const float ring = 0.72f + 0.55f * params.sustain;
-    const float stringRing = stringIndex <= 1 ? 1.12f : (stringIndex >= 4 ? 0.86f : 1.0f);
+    // Dry decay is fitted to the DI references at the default sustain setting.
+    // Higher Sustain lengthens the ring for the full-effects presets.
     const bool neck = params.pickup == PickupId::NeckWideSingleCoil;
-    p.t60Low = ring * stringRing * (neck ? 10.4f : 8.4f) * (1.0f - 0.010f * static_cast<float> (fret));
-    p.t60High = p.t60Low * (neck ? 0.90f : 0.84f);
+    constexpr float kBridgeT60[6] = { 3.8f, 6.2f, 6.4f, 6.0f, 6.2f, 6.0f };
+    constexpr float kNeckT60[6] = { 18.0f, 16.5f, 18.5f, 11.0f, 11.5f, 10.0f };
+    // Full-effects presets sit above the dry reference sustain and ring longer.
+    const float sustainScale = std::pow (2.0f, (params.sustain - 0.72f) * 2.4f);
+    const float baseT60 = neck ? kNeckT60[stringIndex] : kBridgeT60[stringIndex];
+    p.t60Low = baseT60 * sustainScale * (1.0f - 0.012f * static_cast<float> (fret));
+    // Highs fall faster than the fundamental, but they stay audible through the first second.
+    p.t60High = p.t60Low * (neck ? (stringIndex >= 3 ? 0.96f : 0.84f)
+                                  : (stringIndex >= 3 ? 0.94f : 0.70f));
     p.pickPosition = params.pickPosition + (neck ? 0.03f : 0.0f);
     const float v = clamp (static_cast<float> (velocity) / 127.0f, 0.02f, 1.0f);
     p.velocity = 0.20f + 0.80f * std::pow (v, 0.88f);
@@ -294,14 +383,10 @@ void GuitarEngine::assignChord()
 
     std::array<bool, kStrings> used {};
     std::array<int, kMaxChord> assigned {};
-    assigned.fill (-1);
+    assignChordStrings (assigned);
     for (int i = 0; i < chordCount; ++i)
-    {
-        const int stringIndex = chooseString (chord[static_cast<size_t> (i)].midi, used);
-        assigned[static_cast<size_t> (i)] = stringIndex;
-        if (stringIndex >= 0)
-            used[static_cast<size_t> (stringIndex)] = true;
-    }
+        if (assigned[static_cast<size_t> (i)] >= 0)
+            used[static_cast<size_t> (assigned[static_cast<size_t> (i)])] = true;
 
     if (chordCount >= 2)
         dampUnused (used);
@@ -435,7 +520,11 @@ void GuitarEngine::process (float* left, float* right, int numSamples)
         {
             float mono = 0.0f;
             for (int s = 0; s < kStrings; ++s)
-                mono += layers[static_cast<size_t> (layer)].strings[static_cast<size_t> (s)].voice.process();
+            {
+                // Wound strings speak a little louder so chord fundamentals stay present.
+                const float stringGain = s <= 1 ? 1.55f : (s == 2 ? 1.22f : (s >= 4 ? 0.88f : 1.0f));
+                mono += stringGain * layers[static_cast<size_t> (layer)].strings[static_cast<size_t> (s)].voice.process();
+            }
 
             float pan = 0.0f;
             if (! params.dryMono)
@@ -450,9 +539,14 @@ void GuitarEngine::process (float* left, float* right, int numSamples)
 
         const float outGain = params.pickup == PickupId::NeckWideSingleCoil ? 0.20f
             : (params.pickup == PickupId::BothPickups ? 0.17f : 0.19f);
-        left[i] = mixL * outGain;
+        // Keep chord fundamentals audible. The bridge model otherwise lets upper partials dominate.
+        float dryL = mixL * outGain;
+        float dryR = mixR * outGain;
+        bodyL += 0.045f * (dryL - bodyL);
+        bodyR += 0.045f * (dryR - bodyR);
+        left[i] = dryL + 0.55f * bodyL;
         if (right != nullptr)
-            right[i] = mixR * outGain;
+            right[i] = dryR + 0.55f * bodyR;
     }
 }
 

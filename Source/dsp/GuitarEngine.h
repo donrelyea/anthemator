@@ -85,6 +85,7 @@ private:
     void flushChord();
     void assignChord();
     int chooseString (int midi, const std::array<bool, kStrings>& used) const;
+    void assignChordStrings (std::array<int, kMaxChord>& assigned) const;
     int foldMidi (int midi) const;
     void startString (int layer, int stringIndex, int midi, int velocity);
     void releaseString (int layer, int stringIndex, float seconds);
@@ -110,6 +111,8 @@ private:
     uint32_t noteCounter = 1;
     Rng rng { 0xA17E4E11u };
     float vibratoPhase = 0.0f;
+    float bodyL = 0.0f;
+    float bodyR = 0.0f;
     int activeLayerCount = 4;
 };
 

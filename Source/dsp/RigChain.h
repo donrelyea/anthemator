@@ -76,6 +76,8 @@ private:
     float flutterPhase = 0.0f;
 
     float limGain = 1.0f;
+    float compEnv = 0.0f;
+    float compGain = 1.0f;
     float inPeak = 0.0f;
     float outPeak = 0.0f;
     float dcX[2] { 0, 0 };

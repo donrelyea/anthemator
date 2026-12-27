@@ -206,10 +206,17 @@ void StringVoice::applyDecay() noexcept
     loopGainTarget = std::pow (10.0f, -3.0f / loopsPerT60);
     loopGain = loopGainTarget;
     const float highRatio = clamp (baseT60High / std::max (0.05f, baseT60Low), 0.18f, 1.0f);
-    // Light treble strings keep more air; wound bass strings lose highs sooner.
-    // Higher lossCoeff tracks the wave faster and leaves more upper partials.
-    const float bright = stringIndex >= 4 ? 0.92f : (stringIndex >= 2 ? 0.80f : 0.64f);
-    lossCoeff = clamp (0.78f + 0.16f * bright * (0.35f + 0.65f * highRatio), 0.74f, 0.97f);
+    // Higher lossCoeff keeps more upper partials. Low bridge strings and the neck
+    // pickup stay darker; the top strings keep more air.
+    const bool neckVoice = pickup == PickupId::NeckWideSingleCoil;
+    float bright = 0.55f;
+    if (neckVoice)
+        bright = stringIndex >= 4 ? 0.62f : (stringIndex >= 2 ? 0.42f : 0.32f);
+    else
+        bright = stringIndex >= 4 ? 0.92f : (stringIndex >= 2 ? 0.64f : 0.40f);
+    lossCoeff = clamp ((neckVoice ? 0.40f : 0.46f) + 0.36f * bright * (0.40f + 0.60f * highRatio), 0.34f, 0.94f);
+    if (stringIndex >= 3)
+        lossCoeff = std::max (lossCoeff, neckVoice ? 0.72f : 0.84f);
 }
 
 void StringVoice::configureLoop (const PluckParams& params)
@@ -302,21 +309,25 @@ void StringVoice::configureLoop (const PluckParams& params)
     // Dry bridge: humbucker low end, a mid peak a little higher than a vintage PAF,
     // and a rounded top. Ceramic brightness is kept modest so the dry pluck stays
     // close to the bridge DI references.
-    const float bridgeRes = 3600.0f + 6.0f * freqHz + (stringIndex >= 3 ? 700.0f : 0.0f);
-    bridge.resonance.setLowpass (srf, clamp (bridgeRes, 3200.0f, 8200.0f), 0.70f);
-    bridge.presence.setPeak (srf, 1100.0f + 50.0f * static_cast<float> (stringIndex), 0.80f,
-                             stringIndex <= 1 ? 2.0f : 3.2f);
-    bridge.lowShelf.setLowShelf (srf, 150.0f, stringIndex <= 1 ? 2.6f : 1.4f);
-    const float bridgeAir = (stringIndex >= 4 ? 9000.0f : (stringIndex <= 1 ? 5200.0f : 7200.0f)) + 6.5f * freqHz;
-    bridge.air.setCutoff (srf, clamp (bridgeAir, 4800.0f, 14000.0f));
+    const float bridgeRes = (stringIndex >= 4 ? 3800.0f : (stringIndex <= 1 ? 2200.0f : 3000.0f))
+        + (stringIndex >= 4 ? 5.0f : 2.8f) * freqHz;
+    bridge.resonance.setLowpass (srf, clamp (bridgeRes, 1800.0f, 7600.0f), stringIndex <= 1 ? 0.84f : 0.74f);
+    bridge.presence.setPeak (srf, 980.0f + 40.0f * static_cast<float> (stringIndex), 0.82f,
+                             stringIndex <= 1 ? 1.4f : (stringIndex >= 4 ? 2.8f : 2.2f));
+    bridge.lowShelf.setLowShelf (srf, 150.0f, stringIndex <= 1 ? 3.0f : 1.6f);
+    const float bridgeAir = (stringIndex >= 4 ? 9800.0f : (stringIndex <= 1 ? 3000.0f : 5200.0f))
+        + (stringIndex >= 4 ? 6.0f : 3.2f) * freqHz;
+    bridge.air.setCutoff (srf, clamp (bridgeAir, 2600.0f, 14000.0f));
 
-    // Dry neck P-90: less low shelf, more upper-mid bark, tighter bass, more air.
-    const float neckRes = 4600.0f + 7.0f * freqHz;
-    neck.resonance.setLowpass (srf, clamp (neckRes, 4000.0f, 9800.0f), 0.66f);
-    neck.presence.setPeak (srf, 1550.0f + 60.0f * static_cast<float> (stringIndex), 0.70f, stringIndex >= 4 ? 6.2f : 5.0f);
-    neck.lowShelf.setLowShelf (srf, 120.0f, stringIndex <= 1 ? 0.2f : -0.8f);
-    const float neckAir = (stringIndex <= 1 ? 6400.0f : 8200.0f) + 7.0f * freqHz;
-    neck.air.setCutoff (srf, clamp (neckAir, 5600.0f, 14000.0f));
+    // Dry neck: darker than the bridge, closer to the light-string neck references.
+    // A little upper-mid remains so the neck pickup stays distinct from the bridge.
+    const float neckRes = (stringIndex >= 4 ? 3000.0f : 1900.0f) + 2.4f * freqHz;
+    neck.resonance.setLowpass (srf, clamp (neckRes, 1500.0f, 5600.0f), 0.80f);
+    neck.presence.setPeak (srf, 780.0f + 30.0f * static_cast<float> (stringIndex), 0.82f,
+                           stringIndex >= 4 ? 0.4f : 0.6f);
+    neck.lowShelf.setLowShelf (srf, 140.0f, stringIndex <= 1 ? 2.2f : 0.8f);
+    const float neckAir = (stringIndex >= 4 ? 5200.0f : 2500.0f) + 2.6f * freqHz;
+    neck.air.setCutoff (srf, clamp (neckAir, 1800.0f, 7600.0f));
 
     bridge.resonance.reset();
     bridge.presence.reset();
@@ -351,8 +362,15 @@ void StringVoice::injectExcitation (const PluckParams& params)
     std::vector<float> raw (static_cast<size_t> (excLength), 0.0f);
     OnePole scrapeLp;
     OnePole bodyLp;
-    scrapeLp.setCutoff (static_cast<float> (sr), (lightTop ? 3800.0f : 2400.0f) + 2200.0f * hard + 500.0f * vel);
-    bodyLp.setCutoff (static_cast<float> (sr), (lightTop ? 4200.0f : 2600.0f) + 1800.0f * hard + 3.4f * freqHz);
+    const bool neckVoice = params.pickup == PickupId::NeckWideSingleCoil;
+    const float scrapeHz = neckVoice
+        ? ((lightTop ? 1800.0f : 1100.0f) + 900.0f * hard + 280.0f * vel)
+        : ((lightTop ? 3200.0f : (stringIndex <= 1 ? 1200.0f : 2000.0f)) + 1400.0f * hard + 360.0f * vel);
+    const float bodyHz = neckVoice
+        ? ((lightTop ? 1600.0f : 900.0f) + 700.0f * hard + 1.2f * freqHz)
+        : ((lightTop ? 3600.0f : (stringIndex <= 1 ? 1100.0f : 1800.0f)) + 1000.0f * hard + 2.0f * freqHz);
+    scrapeLp.setCutoff (static_cast<float> (sr), scrapeHz);
+    bodyLp.setCutoff (static_cast<float> (sr), bodyHz);
 
     for (int i = 0; i < excLength; ++i)
     {
@@ -549,7 +567,7 @@ float StringVoice::processPickup (float x, PickupId which) noexcept
     path.apZ = delayed - a * y;
     delayed = y;
 
-    float comb = x - (which == PickupId::NeckWideSingleCoil ? 0.82f : 0.88f) * delayed;
+    float comb = x - (which == PickupId::NeckWideSingleCoil ? 0.74f : 0.90f) * delayed;
     comb = path.lowShelf.process (comb);
     comb = path.presence.process (comb);
     comb = path.resonance.process (comb);

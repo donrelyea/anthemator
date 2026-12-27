@@ -16,6 +16,8 @@ No freely usable dry recording of the exact target guitar, and no dry recording 
 
 Open B3, the A-minor open chord, and the neck-pickup A-minor triad were held out of the first tuning pass and used only as checks.
 
+A second pass shortened the dry bridge decay toward the Les Paul-style bridge references, darkened the neck pickup toward the light-string neck references, and voiced close triads on neighbouring strings.
+
 ## Remaining gaps
 
 - The dry bridge pluck is a synthesis of nearby references, not a capture of the target pickup.
