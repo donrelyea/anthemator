@@ -330,14 +330,14 @@ void AnthematorEditor::resized()
     title.setBounds (24, 10, 280, 30);
     subtitle.setBounds (24, 38, 380, 20);
     presetLabel.setBounds (420, 16, 58, 22);
-    presetBox.setBounds (480, 14, 180, 28);
-    prevPreset.setBounds (668, 14, 32, 28);
-    nextPreset.setBounds (704, 14, 32, 28);
-    saveButton.setBounds (748, 14, 64, 28);
-    loadButton.setBounds (818, 14, 64, 28);
-    auditionButton.setBounds (896, 14, 150, 28);
-    diButton.setBounds (1060, 14, 100, 28);
-    limiterButton.setBounds (1168, 14, 100, 28);
+    presetBox.setBounds (480, 14, 220, 28);
+    prevPreset.setBounds (708, 14, 32, 28);
+    nextPreset.setBounds (744, 14, 32, 28);
+    saveButton.setBounds (788, 14, 64, 28);
+    loadButton.setBounds (858, 14, 64, 28);
+    auditionButton.setBounds (936, 14, 150, 28);
+    diButton.setBounds (1100, 14, 100, 28);
+    limiterButton.setBounds (1208, 14, 100, 28);
 
     pickupL.setBounds (32, 74, 90, 18);
     pickupBox.setBounds (32, 96, 250, 30);

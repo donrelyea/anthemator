@@ -83,8 +83,79 @@ void prepareDry (AnthematorProcessor& proc, int pickup, double sr)
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
-    const juce::File outDir = argc > 1 ? juce::File (argv[1]) : juce::File::getCurrentWorkingDirectory();
+    const bool presetDemos = argc > 1 && juce::String (argv[1]) == "--preset-demos";
+    const juce::File outDir = presetDemos
+        ? (argc > 2 ? juce::File (argv[2]) : juce::File::getCurrentWorkingDirectory())
+        : (argc > 1 ? juce::File (argv[1]) : juce::File::getCurrentWorkingDirectory());
     outDir.createDirectory();
+
+    if (presetDemos)
+    {
+        const double sr = 48000.0;
+        AnthematorProcessor proc;
+        auto writeNamed = [&] (const juce::String& name, const juce::AudioBuffer<float>& audio)
+        {
+            const auto file = outDir.getChildFile (name);
+            if (! writeWav (file, audio, sr))
+                std::cerr << "failed to write " << file.getFullPathName() << "\n";
+            else
+                std::cout << "wrote " << file.getFullPathName() << "\n";
+        };
+
+        auto append = [] (juce::AudioBuffer<float>& dest, const juce::AudioBuffer<float>& src)
+        {
+            const int at = dest.getNumSamples();
+            dest.setSize (2, at + src.getNumSamples(), true, false, true);
+            for (int c = 0; c < 2; ++c)
+                dest.copyFrom (c, at, src, c, 0, src.getNumSamples());
+        };
+
+        auto renderPhrase = [&] (const std::vector<std::vector<int>>& notes, int velocity,
+                                 double noteSeconds, double gapSeconds)
+        {
+            juce::AudioBuffer<float> out (2, 0);
+            for (const auto& chord : notes)
+            {
+                auto part = renderChord (proc, chord, velocity, noteSeconds, noteSeconds + gapSeconds, sr);
+                append (out, part);
+            }
+            return out;
+        };
+
+        juce::AudioBuffer<float> chords (2, 0);
+        juce::AudioBuffer<float> solos (2, 0);
+        const std::vector<std::vector<int>> chordHits {
+            { 45, 52, 57, 61, 64 },
+            { 50, 57, 62, 66, 69 },
+            { 43, 50, 55, 59, 62, 67 },
+        };
+        const std::vector<std::vector<int>> soloLine {
+            { 64 }, { 67 }, { 69 }, { 71 }, { 69 }, { 67 }, { 64 },
+        };
+
+        for (int i = 8; i <= 12; ++i)
+        {
+            proc.setCurrentProgram (i);
+            proc.prepareToPlay (sr, 256);
+            append (chords, renderPhrase (chordHits, 104, 1.35, 0.35));
+            juce::AudioBuffer<float> gap (2, static_cast<int> (0.45 * sr));
+            gap.clear();
+            append (chords, gap);
+        }
+        for (int i = 13; i <= 16; ++i)
+        {
+            proc.setCurrentProgram (i);
+            proc.prepareToPlay (sr, 256);
+            append (solos, renderPhrase (soloLine, 108, 0.55, 0.08));
+            juce::AudioBuffer<float> gap (2, static_cast<int> (0.55 * sr));
+            gap.clear();
+            append (solos, gap);
+        }
+
+        writeNamed ("new_chord_presets_demo.wav", chords);
+        writeNamed ("new_solo_presets_demo.wav", solos);
+        return 0;
+    }
 
     const double sr = 48000.0;
     AnthematorProcessor proc;

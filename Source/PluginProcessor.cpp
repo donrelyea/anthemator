@@ -270,7 +270,8 @@ void AnthematorProcessor::setStateInformation (const void* data, int sizeInBytes
         auto tree = juce::ValueTree::fromXml (*xml);
         if (tree.isValid())
         {
-            currentProgram = static_cast<int> (tree.getProperty ("program", currentProgram));
+            currentProgram = juce::jlimit (0, getNumPrograms() - 1,
+                                           static_cast<int> (tree.getProperty ("program", currentProgram)));
             const bool hasNewControls = tree.getChildWithProperty ("id", anthem::Param::vibAmount).isValid();
             apvts.replaceState (tree);
             // Older sessions do not contain the new controls. Keep their previous sound.

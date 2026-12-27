@@ -28,7 +28,9 @@ The four layered takes are separate guitar performances, controlled by Width, De
 
 ## Presets
 
-Factory presets: Wide Anthem, Long Ring, Neck Single-Coil, Both Pickups, Dry DI Bridge, Dry DI Neck, Tight Rhythm, and Tape Echo Wash.
+Factory presets keep the original order, then add chord and solo patches: Wide Anthem, Long Ring, Neck Single-Coil, Both Pickups, Dry DI Bridge, Dry DI Neck, Tight Rhythm, Tape Echo Wash, Chord Power Stack, Chord Neck Wash, Chord Open Ring, Chord Mid Bark, Chord Tape Double, Solo Singing Lead, Solo Neck Melody, Solo Wide Lead, and Solo Fast Run.
+
+Chord presets stay in the sustained classic-rock rhythm character, with different pickup, strum, width, tape, and doubler settings. Solo presets narrow the layered takes, shorten the strum, and use vibrato on held notes. Solo Fast Run keeps vibrato mostly on the mod wheel so quicker lines stay in tune.
 
 User presets save as `.anthempreset` files in:
 

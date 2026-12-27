@@ -239,6 +239,17 @@ int main (int argc, char* argv[])
     proc.prepareToPlay (sr, 256);
     expect (proc.acceptsMidi() && ! proc.isMidiEffect(), "plugin accepts MIDI as an instrument");
 
+    const char* originalNames[] = {
+        "Wide Anthem", "Long Ring", "Neck Single-Coil", "Both Pickups",
+        "Dry DI Bridge", "Dry DI Neck", "Tight Rhythm", "Tape Echo Wash"
+    };
+    expect (proc.getNumPrograms() >= 17, "factory presets include the new chord and solo patches");
+    for (int i = 0; i < 8; ++i)
+        expect (proc.getProgramName (i) == originalNames[i],
+                juce::String ("original preset order kept: ") + originalNames[i]);
+    expect (proc.getProgramName (8).startsWith ("Chord "), "new chord presets follow the original bank");
+    expect (proc.getProgramName (13).startsWith ("Solo "), "solo presets follow the chord presets");
+
     for (int i = 0; i < proc.getNumPrograms(); ++i)
     {
         proc.setCurrentProgram (i);
@@ -246,7 +257,27 @@ int main (int argc, char* argv[])
         auto audio = renderNotes (proc, sr, { 50, 57, 62 }, 104, 0.5, 0.9, true);
         expect (finiteBounded (audio) && rms (audio, 0, audio.getNumSamples()) > 0.0004f,
                 juce::String ("preset finite/bounded: ") + proc.getProgramName (i));
+        float peak = 0.0f;
+        for (int c = 0; c < audio.getNumChannels(); ++c)
+            peak = std::max (peak, audio.getMagnitude (c, 0, audio.getNumSamples()));
+        expect (peak <= 1.0f, juce::String ("preset stays under full scale: ") + proc.getProgramName (i));
     }
+
+    // Existing presets keep vibrato and the doubler off, matching earlier sessions.
+    for (int i = 0; i < 8; ++i)
+    {
+        proc.setCurrentProgram (i);
+        expect (proc.apvts.getRawParameterValue (anthem::Param::vibAmount)->load() < 0.02f,
+                juce::String ("original preset vibrato off: ") + proc.getProgramName (i));
+        expect (proc.apvts.getRawParameterValue (anthem::Param::doubleOn)->load() < 0.5f,
+                juce::String ("original preset doubler off: ") + proc.getProgramName (i));
+    }
+    proc.setCurrentProgram (13);
+    expect (proc.apvts.getRawParameterValue (anthem::Param::vibAmount)->load() > 0.15f,
+            "Solo Singing Lead uses vibrato");
+    proc.setCurrentProgram (12);
+    expect (proc.apvts.getRawParameterValue (anthem::Param::doubleOn)->load() > 0.5f,
+            "Chord Tape Double uses the doubler");
 
     // Dry DI bridge and neck stay finite and audibly different.
     {
